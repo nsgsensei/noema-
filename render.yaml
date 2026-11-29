@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: noema
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NOEMA_TENANT_TOKENS
+        sync: false
