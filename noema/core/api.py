@@ -83,7 +83,10 @@ class TenantAPI:
         path = path.rstrip("/") or "/"
 
         if method == "GET" and path == "/health":
-            return 200, {"status": "ok"}
+            return 200, {
+                "status": "ok",
+                "audit": self.service.audit is not None,
+            }
 
         if method == "POST" and path.startswith("/tenants/") and path.endswith("/memories/relabel_label"):
             tenant_id = unquote(path[len("/tenants/"):-len("/memories/relabel_label")])
