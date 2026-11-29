@@ -43,7 +43,10 @@ class TenantAPI:
                     "delete": {"summary": "Delete all tenant memories"},
                 },
                 "/tenants/{tenant_id}/quota": {"get": {"summary": "Get tenant quota"}},
-                "/tenants/{tenant_id}/audit": {"get": {"summary": "Get tenant audit entries"}},
+                "/tenants/{tenant_id}/audit": {
+                    "get": {"summary": "Get tenant audit entries"},
+                    "delete": {"summary": "Clear tenant audit entries"},
+                },
                 "/tenants/{tenant_id}/audit/search": {"post": {"summary": "Filter tenant audit entries"}},
                 "/tenants/{tenant_id}/memory_stats": {"get": {"summary": "Get memory statistics"}},
                 "/tenants/{tenant_id}/memories/{index}": {"delete": {"summary": "Delete a private memory"}},
@@ -102,6 +105,8 @@ class TenantAPI:
                 return 400, {"error": "from label is required"}
             if not isinstance(new_label, str) or not new_label:
                 return 400, {"error": "to label is required"}
+            if len(new_label) > 100:
+                return 400, {"error": "label must be 100 characters or fewer"}
 
             updated = self.service.relabel_by_label(tenant_id, old_label, new_label)
             return 200, {
@@ -149,6 +154,8 @@ class TenantAPI:
                     return 400, {"error": "each memory needs audio_freq or audio"}
                 if "image" not in item:
                     return 400, {"error": "each memory needs image"}
+                if len(str(item.get("label", ""))) > 100:
+                    return 400, {"error": "label must be 100 characters or fewer"}
 
             if self.audio_encoder is None or self.image_encoder is None:
                 return 503, {"error": "encoders are not configured"}
@@ -323,6 +330,16 @@ class TenantAPI:
                 "entries": self.service.audit_entries(tenant_id, limit, action),
             }
 
+        if method == "DELETE" and path.startswith("/tenants/") and path.endswith("/audit"):
+            tenant_id = unquote(path[len("/tenants/"):-len("/audit")])
+            if not tenant_id:
+                return 400, {"error": "tenant id is required"}
+            denied = self._authorize(tenant_id, token)
+            if denied is not None:
+                return denied
+            removed = self.service.clear_audit(tenant_id)
+            return 200, {"tenant_id": tenant_id, "removed": removed}
+
         if method == "GET" and path.startswith("/tenants/") and path.endswith("/audit"):
             tenant_id = unquote(path[len("/tenants/"):-len("/audit")])
             if not tenant_id:
@@ -347,6 +364,7 @@ class TenantAPI:
                 "tenant_id": tenant_id,
                 "used": quota["used"],
                 "limit": quota["limit"],
+                "remaining": quota["remaining"],
             }
 
         if method == "DELETE" and path.startswith("/tenants/") and path.endswith("/memories"):

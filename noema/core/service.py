@@ -128,6 +128,11 @@ class TenantService:
             "labels": labels,
         }
 
+    def clear_audit(self, tenant_id: str) -> int:
+        if self.audit is None:
+            return 0
+        return self.audit.clear_tenant(tenant_id)
+
     def audit_entries(self, tenant_id: str, limit: int = 50, action: str = "") -> list:
         if self.audit is None:
             return []
@@ -138,9 +143,13 @@ class TenantService:
 
     def quota(self, tenant_id: str) -> dict:
         overlay = self.registry.overlay(tenant_id)
+        used = overlay.private_memory_count()
+        limit = self.registry.max_private_memories
+        remaining = None if limit is None else max(0, limit - used)
         return {
-            "used": overlay.private_memory_count(),
-            "limit": self.registry.max_private_memories,
+            "used": used,
+            "limit": limit,
+            "remaining": remaining,
         }
 
     def memories(self, tenant_id: str) -> list:

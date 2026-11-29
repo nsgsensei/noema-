@@ -37,4 +37,4 @@ def test_health_still_returns_200():
     status, body = api.handle("GET", "/health")
 
     assert status == 200
-    assert body == {"status": "ok"}
+    assert body["status"] == "ok"

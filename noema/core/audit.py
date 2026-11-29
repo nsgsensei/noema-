@@ -33,6 +33,15 @@ class AuditLog:
                     out.append(json.loads(line))
         return out
 
+    def clear_tenant(self, tenant_id: str) -> int:
+        entries = self.entries()
+        kept = [e for e in entries if e.get("tenant_id") != tenant_id]
+        removed = len(entries) - len(kept)
+        with self.path.open("w", encoding="utf-8") as handle:
+            for entry in kept:
+                handle.write(json.dumps(entry, separators=(",", ":")) + "\n")
+        return removed
+
     def clear(self) -> None:
         if self.path.exists():
             self.path.unlink()

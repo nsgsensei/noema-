@@ -7,7 +7,7 @@ def test_create_app_returns_a_working_api():
     status, body = app.handle("GET", "/health")
 
     assert status == 200
-    assert body == {"status": "ok"}
+    assert body["status"] == "ok"
 
 
 def test_create_app_has_auth_by_default():

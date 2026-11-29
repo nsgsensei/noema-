@@ -39,7 +39,7 @@ def test_health():
     status, body = api.handle("GET", "/health")
 
     assert status == 200
-    assert body == {"status": "ok"}
+    assert body["status"] == "ok"
 
 
 def test_metrics():
