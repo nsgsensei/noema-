@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.git/
+.gitignore
+*.pkl
+*.jsonl
+*.cursor
+tenant_journal.jsonl

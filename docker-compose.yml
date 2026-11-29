@@ -1,0 +1,12 @@
+services:
+  noema:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      NOEMA_HOST: "0.0.0.0"
+      NOEMA_PORT: "8000"
+      NOEMA_AUTH: "true"
+      NOEMA_USAGE: "true"
+      NOEMA_MAX_BODY: "1048576"
+    restart: unless-stopped
