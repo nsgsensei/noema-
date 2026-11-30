@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+
+from . import storage
 from typing import Dict, List, Optional
 
 from .audit import AuditLog
@@ -159,7 +161,36 @@ class TenantService:
         self._check_rate(tenant_id)
         concept_id = self.registry.learn(tenant_id, channels, label)
         self._record("learn", tenant_id, label)
+        storage.ensure_tenant(tenant_id)
+        storage.append_journal(tenant_id, channels, label)
         return concept_id
+
+    def web_search(self, tenant_id: str, query: str, limit: int = 5) -> int:
+        """Fetch results and store them as a journaled text memory.
+
+        Text does not fit the audio-cue/image-target network, so it is kept
+        in the durable journal as its own channel instead of being forced
+        through learn_experience.
+        """
+        import json
+        from . import storage as _storage
+        from .websearch import WebSearchEncoder
+
+        self._check_rate(tenant_id)
+        encoder = getattr(self, "_web_encoder", None)
+        if encoder is None:
+            raise RuntimeError("no web search encoder configured")
+
+        sig = encoder.encode_query(query, limit=limit)
+        _storage.ensure_tenant(tenant_id)
+        _storage.append_journal(
+            tenant_id,
+            {"text": {"bands": {f"{k[0]}|{k[1]}|{k[2]}": v for k, v in sig.bands.items()},
+                       "sample_rate": sig.sample_rate}},
+            query,
+        )
+        self._record("web_search", tenant_id, query)
+        return len(sig.bands)
 
     def recall(self, tenant_id: str) -> float:
         self._check_rate(tenant_id)

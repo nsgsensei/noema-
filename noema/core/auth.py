@@ -1,41 +1,31 @@
 import secrets
-from dataclasses import dataclass, field
-from typing import Dict, Optional
-
+from dataclasses import dataclass
+from . import storage
 
 @dataclass
 class TenantAuth:
-    """Issues and verifies opaque API keys for tenants."""
-
-    _keys: Dict[str, str] = field(default_factory=dict)
-
-    def issue(self, tenant_id: str) -> str:
+    def issue(self, tenant_id):
         if not tenant_id:
             raise ValueError("tenant_id must not be empty")
-
         token = secrets.token_urlsafe(24)
-        self._keys[token] = tenant_id
+        storage.issue_token(tenant_id, token)
         return token
 
-    def verify(self, token: str) -> Optional[str]:
-        return self._keys.get(token)
+    def verify(self, token):
+        return storage.verify_token(token)
 
-
-    def rotate(self, token: str) -> Optional[str]:
+    def rotate(self, token):
         tenant_id = self.verify(token)
         if tenant_id is None:
             return None
         self.revoke(token)
         return self.issue(tenant_id)
 
-    def revoke(self, token: str) -> bool:
-        return self._keys.pop(token, None) is not None
+    def revoke(self, token):
+        return storage.revoke_token(token)
 
-    def revoke_tenant(self, tenant_id: str) -> int:
-        tokens = [token for token, owner in self._keys.items() if owner == tenant_id]
-        for token in tokens:
-            del self._keys[token]
-        return len(tokens)
+    def revoke_tenant(self, tenant_id):
+        return storage.revoke_tenant_tokens(tenant_id)
 
-    def key_count(self) -> int:
-        return len(self._keys)
+    def key_count(self):
+        return storage.token_count()

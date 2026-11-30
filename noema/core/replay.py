@@ -1,3 +1,4 @@
+from .storage import _decode_channels
 import random
 from typing import List
 
@@ -108,3 +109,25 @@ class Consolidator:
             synapses.kill(int(si))
 
         return int((live & weak).sum())
+
+
+def replay_all(registry) -> int:
+    """Rebuild every tenant's network memories from the durable journal.
+
+    Text-only rows stay journaled but are not network concepts, so they are
+    skipped here; audiovisual rows replay through learn_experience.
+    """
+    from . import storage
+
+    total = 0
+    for tenant_id in storage.journal_tenants():
+        storage.ensure_tenant(tenant_id)
+        for entry in storage.journal_for(tenant_id):
+            if entry["action"] != "learn":
+                continue
+            channels = _decode_channels(entry["channels"])
+            if "audio" not in channels or "image" not in channels:
+                continue
+            registry.learn(tenant_id, channels, entry["label"] or "", journal=False)
+            total += 1
+    return total

@@ -2,6 +2,7 @@ import os
 from typing import Optional
 
 import demo_concepts as d
+from .replay import replay_all
 from noema.core.api import TenantAPI
 from noema.core.audit import AuditLog
 from noema.core.auth import TenantAuth
@@ -47,6 +48,8 @@ def create_app(
         limiter=limiter,
         audit=audit,
     )
+    replay_all(service.registry)
+
     return TenantAPI(
         service,
         auth=auth,
