@@ -25,13 +25,31 @@ class WebSearchClient:
         self.timeout = timeout
 
     def search(self, query: str, limit: int = 5) -> List[Dict[str, str]]:
-        params = urllib.parse.urlencode({"q": query, "limit": limit})
-        req = urllib.request.Request(f"{self.endpoint}?{params}")
+        body = json.dumps({"query": query, "max_results": limit}).encode()
+        req = urllib.request.Request(self.endpoint, data=body, method="POST")
+        req.add_header("Content-Type", "application/json")
         if self.api_key:
             req.add_header("Authorization", f"Bearer {self.api_key}")
         with urllib.request.urlopen(req, timeout=self.timeout) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
-        return self._extract(payload, limit)
+        results = payload.get("results", [])
+        return [
+            {"title": r.get("title", ""), "snippet": r.get("content", "")}
+            for r in results[:limit]
+        ]
+
+    @staticmethod
+    def _parse_html(html: str, limit: int) -> List[Dict[str, str]]:
+        import re
+        out = []
+        for m in re.finditer(r'result__a[^>]*>(.*?)</a>.*?result__snippet[^>]*>(.*?)</a>', html, re.S):
+            title = re.sub(r"<[^>]+>", "", m.group(1)).strip()
+            snippet = re.sub(r"<[^>]+>", "", m.group(2)).strip()
+            if title:
+                out.append({"title": title, "snippet": snippet})
+            if len(out) >= limit:
+                break
+        return out
 
     @staticmethod
     def _extract(payload, limit: int) -> List[Dict[str, str]]:

@@ -63,7 +63,7 @@ class GrowthLoop:
         learned = 0
         if topic:
             try:
-                self.service.web_search(tenant_id, topic, limit=limit)
+                self.service.bridge_text(tenant_id, topic, topic, limit=limit)
                 self.covered[tenant_id].add(topic)
                 learned = 1
             except Exception as exc:

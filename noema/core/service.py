@@ -165,6 +165,61 @@ class TenantService:
         storage.append_journal(tenant_id, channels, label)
         return concept_id
 
+    def bridge_text(self, tenant_id: str, label: str, query: str, limit: int = 5) -> int:
+        """Study a concept via search and reinforce it in the network.
+
+        The search result is encoded as text, then re-learned against the
+        concept's existing audio cue so recall for that concept can improve.
+        """
+        from .websearch import WebSearchEncoder
+
+        self._check_rate(tenant_id)
+        encoder = getattr(self, '_web_encoder', None)
+        if encoder is None:
+            raise RuntimeError('no web search encoder configured')
+
+        network = self.registry.overlay(tenant_id).network
+        truth = getattr(network, 'truth', [])
+        entry = next((e for e in truth if e[0] == label), None)
+        if entry is None:
+            concept_id = self.web_search(tenant_id, query, limit=limit)
+            return concept_id
+
+        _, audio_key, image_keys = entry
+        text_sig = encoder.encode_query(query, limit=limit)
+
+        # Build a signal carrying the concept's original audio and the new text bands
+        audio_enc = getattr(self, '_audio_encoder', None)
+        if audio_enc is None:
+            raise RuntimeError('no audio encoder configured to rebuild the cue')
+
+        import numpy as np
+        cue = self._audio_cue(audio_key, audio_enc)
+
+        # Rebuild the image target from the concept's stored keys
+        from .encoders import EncodedSignal
+        rebuilt_image = EncodedSignal(
+            bands={k: 1.0 for k in image_keys},
+            sample_rate=None,
+        )
+        channels = {'audio': cue, 'image': rebuilt_image, 'text': text_sig}
+
+        concept_id = self.learn(tenant_id, channels, label)
+        self._record('bridge', tenant_id, label)
+        return concept_id
+
+    def _audio_cue(self, audio_key, audio_enc):
+        """Reconstruct an audio signal whose top band matches the stored key."""
+        import numpy as np
+
+        kind, band, channel = audio_key if len(audio_key) == 3 else ('audio', 0, 0)
+        freqs = np.fft.rfftfreq(2048, 1.0 / getattr(audio_enc, 'sample_rate', 48000))
+        idx = min(len(freqs) - 1, max(0, band))
+        target = float(freqs[idx])
+        t = np.arange(2048) / float(getattr(audio_enc, 'sample_rate', 48000))
+        tone = np.sin(2 * np.pi * target * t).astype(np.float32)
+        return audio_enc.encode(tone)
+
     def web_search(self, tenant_id: str, query: str, limit: int = 5) -> int:
         """Fetch results and store them as a journaled text memory.
 
