@@ -13,6 +13,7 @@ from typing import Dict, List, Optional
 from . import storage
 from .nightly import NightlyLoop
 from .websearch import WebSearchEncoder
+from .network import recall_accuracy
 
 
 class GrowthLoop:
@@ -33,8 +34,24 @@ class GrowthLoop:
         return self.covered[tenant_id]
 
     def _next_topic(self, tenant_id: str) -> Optional[str]:
-        """Pick a previously learned label that has no follow-up yet."""
+        """Study the concept the network recalls worst, skipping covered ones."""
         seen = self._seen(tenant_id)
+
+        # Ask the network which stored memories it fails to recall
+        network = self.service.registry.overlay(tenant_id).network
+        truth = getattr(network, 'truth', [])
+        weakest = None
+        for idx, (label, audio_key, image_keys) in enumerate(truth):
+            if not label or label in seen:
+                continue
+            score = recall_accuracy(network, indices=[idx])
+            if weakest is None or score < weakest[0]:
+                weakest = (score, label)
+
+        if weakest is not None:
+            return weakest[1]
+
+        # Nothing left in the network; fall back to journal order
         for label in list(seen):
             follow_up = f"{label} explained"
             if follow_up not in seen:
