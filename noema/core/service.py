@@ -169,7 +169,7 @@ class TenantService:
         """Study a concept via search and reinforce it in the network.
 
         The search result is encoded as text, then re-learned against the
-        concept's existing audio cue so recall for that concept can improve.
+        concept's stored audio and image signals so recall is preserved.
         """
         from .websearch import WebSearchEncoder
 
@@ -180,29 +180,25 @@ class TenantService:
 
         network = self.registry.overlay(tenant_id).network
         truth = getattr(network, 'truth', [])
-        entry = next((e for e in truth if e[0] == label), None)
-        if entry is None:
+        stored = getattr(network, 'truth_channels', [])
+
+        idx = next((i for i, e in enumerate(truth) if e[0] == label), None)
+        if idx is None:
             concept_id = self.web_search(tenant_id, query, limit=limit)
             return concept_id
 
-        _, audio_key, image_keys = entry
         text_sig = encoder.encode_query(query, limit=limit)
 
-        # Build a signal carrying the concept's original audio and the new text bands
-        audio_enc = getattr(self, '_audio_encoder', None)
-        if audio_enc is None:
-            raise RuntimeError('no audio encoder configured to rebuild the cue')
+        if idx < len(stored):
+            original = dict(stored[idx][1])
+        else:
+            raise RuntimeError(f'no stored channels for concept {label!r}')
 
-        import numpy as np
-        cue = self._audio_cue(audio_key, audio_enc)
-
-        # Rebuild the image target from the concept's stored keys
-        from .encoders import EncodedSignal
-        rebuilt_image = EncodedSignal(
-            bands={k: 1.0 for k in image_keys},
-            sample_rate=None,
-        )
-        channels = {'audio': cue, 'image': rebuilt_image, 'text': text_sig}
+        channels = {
+            'audio': original['audio'],
+            'image': original['image'],
+            'text': text_sig,
+        }
 
         concept_id = self.learn(tenant_id, channels, label)
         self._record('bridge', tenant_id, label)

@@ -56,6 +56,7 @@ class TenantNetwork:
     mapper: SensorMapper
     binder: ConceptBinder
     truth: List[Tuple[str, tuple, Set[tuple]]] = field(default_factory=list)
+    truth_channels: List[Tuple[str, Dict[str, EncodedSignal]]] = field(default_factory=list)
     new_from: int = 0
 
 
@@ -115,6 +116,7 @@ def learn_experience(
 
     if not already_known:
         network.truth.append((label, audio_key, image_keys))
+        network.truth_channels.append((label, dict(channels)))
 
     return concept
 

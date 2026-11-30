@@ -39,6 +39,7 @@ class SharedBase:
             self._copy_concept(overlay, concept_id)
 
         overlay.truth = list(self.network.truth)
+        overlay.truth_channels = list(self.network.truth_channels)
         overlay.new_from = len(overlay.truth)
 
         return TenantOverlay(self, overlay)
